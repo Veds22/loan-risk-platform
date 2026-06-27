@@ -1,0 +1,26 @@
+# --- Notebooks (excluded for now, will add a curated EDA notebook later) ---
+notebooks/
+
+# --- Data (raw Kaggle CSV.gz + every intermediate parquet stage) ---
+data/
+
+# --- Trained model artifacts and preprocessor ---
+models/
+
+# --- MLflow tracking store + artifacts ---
+mlflow.db
+mlruns/
+
+# --- Python environment / cache ---
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# --- OS/editor noise ---
+.DS_Store
+.vscode/
+.idea/
+
+# --- Environment variables / secrets, if you add any later ---
+.env

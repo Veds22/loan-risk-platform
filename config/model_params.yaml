@@ -1,0 +1,30 @@
+logistic_regression:
+  C: 1.0                  # inverse regularization strength; default, not tuned yet
+  penalty: "l2"
+  class_weight: "balanced"  # handles 20% imbalance without resampling
+  max_iter: 1000           # default 100 often fails to converge on this many features
+  solver: "lbfgs"
+  random_state: 42
+
+random_forest:
+  n_estimators: 200
+  max_depth: 12             # capped to control overfitting/training time on 1.1M rows
+  class_weight: "balanced"
+  n_jobs: -1                # use all cores — meaningfully faster on this data size
+  random_state: 42
+
+xgboost:
+  n_estimators: 200
+  max_depth: 6
+  learning_rate: 0.1
+  scale_pos_weight: 4.0      # ~ (1 - 0.197) / 0.197 from TRAIN default rate, not test
+  eval_metric: "aucpr"       # tells XGBoost to optimize/report PR-AUC internally
+  random_state: 42
+  n_jobs: -1
+
+mlp:
+  hidden_layer_sizes: [128, 64]
+  max_iter: 200
+  early_stopping: true       # prevents wasted epochs once validation loss plateaus
+  random_state: 42
+  # NOTE: sklearn's MLPClassifier has no native class_weight param

@@ -1,0 +1,25 @@
+[project]
+name = "loan-risk-platform"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.138.0",
+    "mlflow>=3.13,<4",
+    "numpy>=2.4.6",
+    "pandas>=2.2,<3",
+    "pyarrow>=24.0.0",
+    "pydantic>=2.13.4",
+    "pydantic-settings>=2.14.2",
+    "scikit-learn>=1.9.0",
+    "uvicorn>=0.49.0",
+    "xgboost>=3.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "jupyter>=1.1.1",
+    "pytest>=9.1.1",
+    "ruff>=0.15.18",
+]
