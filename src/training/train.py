@@ -148,6 +148,7 @@ def train_and_evaluate(
             )
         else:
             mlflow.sklearn.log_model(final_model, name="model")
+        mlflow.set_tag("model_type", model_name)
 
 def main() -> None:
     mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)

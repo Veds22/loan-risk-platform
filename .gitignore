@@ -24,3 +24,5 @@ __pycache__/
 
 # --- Environment variables / secrets, if you add any later ---
 .env
+
+_tmp_normalized_model.json
