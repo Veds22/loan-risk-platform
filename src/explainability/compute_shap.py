@@ -20,6 +20,7 @@ so the decision is auditable and not buried inside this script.
 import json
 import logging
 import re
+from pathlib import Path
  
 import mlflow
 import numpy as np
@@ -42,8 +43,10 @@ TARGET_COL = "default"
 ID_COL = "id"
 SAMPLE_SIZE = 50_000
 RANDOM_STATE = 42
-OUTPUT_CSV = "../../reports/shap/shap_global_importance.csv"
-OUTPUT_YAML = "../../reports/shap/shap_global_importance.yaml"
+ 
+OUTPUT_DIR = Path("reports/shap")
+OUTPUT_CSV = OUTPUT_DIR / "shap_global_importance.csv"
+OUTPUT_YAML = OUTPUT_DIR / "shap_global_importance.yaml"
  
  
 # --------------------------------------------------------------------------- #
@@ -129,6 +132,7 @@ def load_normalized_booster(run_id: str) -> xgb.Booster:
     booster.save_model(tmp_path)
     booster = xgb.Booster()
     booster.load_model(tmp_path)
+    Path(tmp_path).unlink(missing_ok=True)
  
     config_str = booster.save_config()
     fixed_str, n_subs = _fix_base_score_string(config_str)
@@ -213,6 +217,7 @@ def main():
  
     importance_df = compute_global_importance(booster, X)
  
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     importance_df.to_csv(OUTPUT_CSV, index=False)
     with open(OUTPUT_YAML, "w") as f:
         yaml.safe_dump(

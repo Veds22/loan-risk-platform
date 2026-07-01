@@ -131,10 +131,12 @@ def fit_and_transform(train_path: str, test_path: str,
     train_out_df = pd.DataFrame(X_train, columns=feature_names)
     train_out_df[ID_COL] = train_df[ID_COL].values
     train_out_df[TARGET_COL] = train_df[TARGET_COL].values
+    train_out_df[DATE_COL] = train_df[DATE_COL].values
 
     test_out_df = pd.DataFrame(X_test, columns=feature_names)
     test_out_df[ID_COL] = test_df[ID_COL].values
     test_out_df[TARGET_COL] = test_df[TARGET_COL].values
+    test_out_df[DATE_COL] = test_df[DATE_COL].values
 
     Path(train_out).parent.mkdir(parents=True, exist_ok=True)
     train_out_df.to_parquet(train_out, index=False)
