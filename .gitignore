@@ -5,7 +5,8 @@ notebooks/
 data/
 
 # --- Trained model artifacts and preprocessor ---
-models/
+models/*
+!models/preprocessor.joblib
 
 # --- MLflow tracking store + artifacts ---
 mlflow.db

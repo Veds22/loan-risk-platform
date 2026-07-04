@@ -1,0 +1,39 @@
+# configs/api_config.yaml
+# Inference API configuration for loan-risk-platform.
+# All values that might differ between environments (dev/staging/prod)
+# live here — zero hardcoded values in any Python file.
+
+mlflow:
+  tracking_uri: "sqlite:///mlflow.db"
+  model_name: "loan_default_xgboost_tuned"
+  model_version: "1"               # load by version since stage is 'None'
+  # model_stage: "Production"      # alternative: promote version and load by stage
+
+model:
+  preprocessor_path: "models/preprocessor.joblib"
+  prediction_threshold: 0.5        # business decision, not a modeling decision
+  pruned_features_path: "reports/shap/pruned_feature_set.yaml"
+# Risk tier bucketing — maps raw probability to human-readable label.
+# Thresholds are business-configurable without touching model or code.
+risk_tiers:
+  low:
+    max: 0.2
+    label: "low"
+  medium:
+    max: 0.5
+    label: "medium"
+  high:
+    max: 1.0
+    label: "high"
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  title: "Loan Default Risk API"
+  description: "Inference API for XGBoost credit default prediction model"
+  version: "1.0.0"
+  allowed_origins: ["http://localhost:5173"] # Add your frontend URL here
+rate_limit:
+  predict: "10/minute"
+  model_info: "30/minute"
+  storage_backend: "memory"
