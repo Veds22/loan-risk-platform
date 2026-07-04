@@ -103,14 +103,14 @@ flowchart TB
         API --> PP
     end
 
-    User((User / Interviewer)) -->|HTTPS| FE
+    User((User)) -->|HTTPS| FE
     FE -->|CORS-enabled HTTPS| API
 
     style Vercel fill:#F7F5F0,stroke:#2B3A55
     style Render fill:#F7F5F0,stroke:#2B3A55
 ```
 
-**Why separate deployment (not one combined service):** independent scaling and release cycles; static frontend belongs on a CDN (fast, cached, free), the API needs a persistent process to hold the loaded model singleton in memory. See [Key Design Decisions](#key-design-decisions) for the full tradeoff discussion.
+
 
 ---
 
@@ -281,8 +281,6 @@ uv run python src/training/train.py
 uv run python src/explainability/prune_features.py
 uv run python src/tuning/optuna_xgboost.py
 ```
-
-⚠️ **All commands must run from the project root** — MLflow's `sqlite:///mlflow.db` URI is resolved relative to the process's working directory; running from the wrong directory silently creates a stray, empty database rather than raising an error.
 
 ---
 
