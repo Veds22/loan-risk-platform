@@ -2,15 +2,17 @@
 
 A production-style ML/MLOps system predicting loan default risk on Lending Club data (2007–2018Q2), built end-to-end: data pipeline → experiment tracking → model tuning → explainability → serving API → frontend → containerized deployment.
 
-This is a portfolio project designed to demonstrate **ML engineering depth**, not just modeling — every design decision below is one I can defend and extend in an interview.
+**🔗 Live Frontend:** [loan-risk-platform-one.vercel.app](https://loan-risk-platform-one.vercel.app)
 
-**Live demo:** `<add your Vercel URL here>`
-**API docs:** `<add your Render URL>/docs`
+**🔗 API Docs (Swagger):** [loan-risk-platform-lsks.onrender.com/docs](https://loan-risk-platform-lsks.onrender.com/docs)
+
+> Note: the backend is hosted on Render's free tier, which spins down after inactivity. The first request after idle time may take 30–60 seconds while the container restarts.
 
 ---
 
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Architecture Overview](#architecture-overview)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
@@ -20,7 +22,26 @@ This is a portfolio project designed to demonstrate **ML engineering depth**, no
 - [Running Locally](#running-locally)
 - [Testing](#testing)
 - [Deployment](#deployment)
-- [Known Limitations & Next Steps](#known-limitations--next-steps)
+- [Roadmap](#roadmap)
+
+---
+
+## Screenshots
+
+### Prediction Dashboard
+![Prediction dashboard](doc-images/dashboard.png)
+
+### System Architecture
+![Architecture flow](doc-images/architecture-flow.png)
+
+### MLflow Model Registry
+![Model registry](doc-images/model-registry.png)
+
+### MLflow Experiment Runs
+![Model runs](doc-images/model-runs.png)
+
+### SHAP Feature Importance
+![SHAP summary plot](doc-images/shap-summary.png)
 
 ---
 
@@ -63,7 +84,7 @@ flowchart LR
     style Client fill:#F7F5F0,stroke:#8A8F98
 ```
 
-### Inference request flow (the part that had real bugs — see [Key Design Decisions](#key-design-decisions))
+### Inference request flow
 
 ```mermaid
 sequenceDiagram
@@ -71,12 +92,12 @@ sequenceDiagram
     participant A as FastAPI
     participant P as Predictor
     participant M as ModelStore
-    participant X as XGBoost (MLflow)
+    participant X as XGBoost
 
     U->>A: POST /predict (raw JSON)
     A->>A: Pydantic validation
     A->>P: predict(application)
-    P->>P: apply_string_numeric_parsing<br/>(term, emp_length: str → float)
+    P->>P: parse string-encoded numeric fields<br/>(term, emp_length)
     P->>M: align to preprocessor.feature_names_in_
     M->>M: ColumnTransformer.transform()<br/>(131 features)
     M->>M: select_pruned_features()<br/>(131 → 116, SHAP-pruned)
@@ -97,36 +118,56 @@ flowchart TB
 
     subgraph Render["Render (Docker container)"]
         API[FastAPI + Uvicorn]
-        MF[(MLflow SQLite<br/>+ Model Registry)]
-        PP[Preprocessor +<br/>Pruned Feature List]
-        API --> MF
+        PP[Exported Model +<br/>Preprocessor +<br/>Pruned Feature List]
         API --> PP
     end
 
-    User((User / Interviewer)) -->|HTTPS| FE
+    User((User)) -->|HTTPS| FE
     FE -->|CORS-enabled HTTPS| API
 
     style Vercel fill:#F7F5F0,stroke:#2B3A55
     style Render fill:#F7F5F0,stroke:#2B3A55
 ```
 
-**Why separate deployment (not one combined service):** independent scaling and release cycles; static frontend belongs on a CDN (fast, cached, free), the API needs a persistent process to hold the loaded model singleton in memory. See [Key Design Decisions](#key-design-decisions) for the full tradeoff discussion.
+**Why separate deployment, not one combined service:** independent scaling and release cycles — static frontend belongs on a CDN, the API needs a persistent process to hold the loaded model singleton in memory.
 
 ---
 
 ## Tech Stack
 
+### Quick reference
+
 | Layer | Technology | Why |
 |---|---|---|
-| Experiment tracking | MLflow (SQLite backend) | Registry-based model versioning over manual `joblib.dump()` |
+| Experiment tracking | MLflow | Registry-based model versioning over manual `joblib.dump()` |
 | Modeling | scikit-learn, XGBoost | XGBoost selected as best performer (PR-AUC), tuned further |
 | Hyperparameter tuning | Optuna (TPE sampler) | Bayesian search over grid search; `TimeSeriesSplit` for temporal validity |
 | Explainability | SHAP (TreeExplainer) | Global + local explainability; conservative zero-importance pruning |
 | Serving | FastAPI | Async-native, Pydantic validation at the boundary, auto-generated OpenAPI docs |
 | Rate limiting | slowapi | Per-endpoint, config-driven limits |
-| Frontend | React + Vite | React Hook Form + Zod (validation), Framer Motion (signature risk-gauge animation), Tailwind v4 |
+| Frontend | React + Vite | React Hook Form + Zod (validation), Framer Motion (risk-gauge animation), Tailwind v4 |
 | Containerization | Docker (multi-stage build) | Reproducible environment, model artifacts baked into image |
 | Deployment | Vercel (frontend) / Render (backend) | CDN for static assets, persistent process for stateful model serving |
+
+### Discussion — rationale and tradeoffs
+
+**MLflow.** Chosen over manually saving models with a naming convention — gives versioned model loading by name, a queryable run history, and decouples the serving layer from filesystem paths. *Tradeoff:* the local file-based backend stores absolute paths at registration time, which broke model loading when deployed from a Windows dev machine to a Linux container. Resolved by exporting the registered model to a portable directory for serving-time loading, keeping MLflow itself for tracking during development.
+
+**scikit-learn + XGBoost.** Four models compared on equal footing (Logistic Regression, Random Forest, XGBoost, MLP) rather than committing to one architecture upfront. XGBoost won on PR-AUC and became the sole tuning target — a deliberate resource-allocation decision.
+
+**Optuna.** Chosen over `GridSearchCV`/`RandomizedSearchCV` — its TPE sampler builds a probabilistic model of promising hyperparameter regions rather than searching a fixed grid, meaningfully more sample-efficient for the same trial budget. Paired with `TimeSeriesSplit` (not `KFold`) since random fold assignment on time-ordered data leaks future information into validation folds.
+
+**SHAP.** Chosen over built-in feature importances for both global and per-prediction attribution, with a solid theoretical foundation (Shapley values). Used here for conservative, exact-zero-importance pruning (131→116 features) before tuning — deliberately conservative to avoid overfitting the retained feature set to XGBoost's own biases.
+
+**FastAPI.** Chosen over Flask — Pydantic validation at the request boundary catches malformed input before it reaches the model; without this, wrong types at inference time produce silent garbage predictions rather than a clear error. Auto-generated OpenAPI docs with zero extra code.
+
+**slowapi.** Chosen over infrastructure-level rate limiting for visibility in the application code itself. *Known tradeoff:* default in-memory storage is per-process — horizontal scaling would require a shared backend (Redis) to enforce limits correctly across replicas.
+
+**React + Vite.** Chosen over Streamlit, deliberately trading build speed for a stronger frontend engineering signal. React Hook Form + Zod mirrors the backend's Pydantic validation as a dual-validation strategy — fast client feedback plus authoritative server-side enforcement.
+
+**Docker.** Solves a concrete deployment problem: hosting platforms often have ephemeral filesystems, so model artifacts are baked into a reproducible image rather than relying on persistent disk. Multi-stage build keeps the runtime image free of build-only tooling.
+
+**Vercel + Render.** Independent deployment rather than one combined service — static assets belong on a CDN, the API needs a persistent process since the model loads once into memory at startup and is reused across requests.
 
 ---
 
@@ -137,7 +178,7 @@ loan-risk-platform/
 ├── api/                        # FastAPI serving layer
 │   ├── main.py                 # App, routes, CORS, rate limiting, lifespan
 │   ├── schema.py                # Pydantic request/response contracts
-│   ├── model_loader.py          # MLflow Registry + preprocessor singleton
+│   ├── model_loader.py          # Model + preprocessor singleton
 │   ├── predictor.py              # Raw input → preprocess → predict pipeline
 │   └── config.py                 # Typed settings loaded from YAML
 ├── src/
@@ -148,84 +189,54 @@ loan-risk-platform/
 │   ├── tuning/                    # Optuna hyperparameter search
 │   ├── evaluation/                # Model-agnostic evaluation logic
 │   ├── explainability/            # SHAP computation + pruning
-│   └── monitoring/                # (planned — see Next Steps)
-├── configs/                       # YAML configuration (no hardcoded values)
-├── models/                         # Fitted preprocessor artifact
-├── reports/shap/                    # SHAP-pruned feature list
+│   └── monitoring/                # Planned — see Roadmap
+├── configs/                       # YAML configuration
+├── models/                         # Fitted preprocessor + exported model
+├── reports/shap/                    # SHAP-pruned feature list, plots
 ├── tests/                            # API test suite
-├── frontend/                          # React client (separate deployable unit)
+├── frontend/                          # React client (independently deployed)
 ├── Dockerfile                          # Multi-stage build for the API
-└── mlflow.db                            # MLflow tracking backend (SQLite)
+└── scripts/                             # Deployment/export utilities
 ```
-
-**Why this structure:** each pipeline stage (ingestion → validation → features → training → eval → inference → monitoring) is a separate module, matching real ML team conventions — no notebooks, no monolithic scripts, no logic embedded across files where it doesn't belong (e.g., evaluation logic lives in `evaluate.py`, not duplicated inside training scripts).
 
 ---
 
 ## ML Lifecycle
 
-1. **Ingestion & Validation** — load only manifest-approved columns, filter to terminal loan statuses (Fully Paid / Charged Off), construct binary target.
-2. **Feature Engineering** — reduce ~151 raw columns to ~61 relevant ones, time-based train/test split at `2017-01-01` (not random — prevents temporal leakage), fit-on-train-only `ColumnTransformer` (median/mode imputation, standard scaling, ordinal encoding for `sub_grade`, one-hot for nominal categoricals).
-3. **Baseline Training** — four models (Logistic Regression, Random Forest, XGBoost, MLP), class-weighted (not SMOTE) for the ~20% default rate, tracked in MLflow. XGBoost leads: **PR-AUC 0.4016**, recall 0.668.
-4. **SHAP Pruning** — TreeExplainer on XGBoost, 50k stratified sample, conservative exact-zero-importance pruning: **131 → 116 features**, retained set used for all downstream models (deliberately conservative to avoid overfitting the feature set to XGBoost's own biases).
-5. **Hyperparameter Tuning** — Optuna TPE, 30 trials, `TimeSeriesSplit(n_splits=3)`, XGBoost only (deliberate resource allocation — documented rationale below). Result: **PR-AUC 0.4061**, registered in MLflow Registry as `loan_default_xgboost_tuned` v1.
-6. **Inference API** — FastAPI wrapping the registered model, replicating the exact preprocessing + pruning pipeline from training (two real train/serve-skew bugs found and fixed here — see below).
-7. **Frontend + Deployment** — React client, rate limiting, Dockerized deployment.
-8. **Monitoring** *(planned)* — Evidently AI data/model drift detection; deliberately sequenced after deployment.
+1. **Ingestion & Validation** — load manifest-approved columns, filter to terminal loan statuses, construct binary target.
+2. **Feature Engineering** — reduce ~151 raw columns to ~61 relevant ones, time-based train/test split at `2017-01-01` (prevents temporal leakage), fit-on-train-only `ColumnTransformer`.
+3. **Baseline Training** — four models, class-weighted for the ~20% default rate, tracked in MLflow. XGBoost leads: **PR-AUC 0.4016**, recall 0.668.
+4. **SHAP Pruning** — TreeExplainer on XGBoost, conservative zero-importance pruning: **131 → 116 features**.
+5. **Hyperparameter Tuning** — Optuna TPE, `TimeSeriesSplit`, XGBoost only. Result: **PR-AUC 0.4061**, registered in MLflow Registry.
+6. **Inference API** — FastAPI wrapping the exported model, replicating the exact preprocessing + pruning pipeline from training.
+7. **Frontend + Deployment** — React client, rate limiting, Dockerized, deployed to Render + Vercel.
 
 ---
 
 ## Key Design Decisions
 
-*(Full interview-ready reasoning for each — this is the section to walk an interviewer through.)*
+**Why time-based split, not random?** Random splitting on temporal data leaks future information into training. A `2017-01-01` cutoff enforces chronological validity, matching real deployment conditions.
 
-### Why time-based split, not random?
-Random splitting on temporal data leaks future information into training (a loan issued in 2018 could end up in the training set while informing predictions "before" it existed in a random split). `2017-01-01` cutoff enforces chronological validity, matching real production deployment (you only ever predict on data that arrives after your training window).
+**Why class weighting over SMOTE?** SMOTE generates synthetic minority-class samples that may not reflect real borrower distributions. Class weighting adjusts the loss function directly without altering the underlying data.
 
-### Why class weighting over SMOTE?
-SMOTE generates synthetic minority-class samples that may not reflect real borrower distributions. Class weighting adjusts the loss function directly without altering the underlying data distribution — a more conservative, defensible choice for a regulated domain like credit risk.
+**Why PR-AUC over ROC-AUC?** With ~20% positive class rate, ROC-AUC is inflated by the large true-negative count. PR-AUC focuses specifically on positive-class (default) performance.
 
-### Why PR-AUC over ROC-AUC as the primary metric?
-With ~20% positive class rate, ROC-AUC is inflated by the large true-negative count. PR-AUC focuses specifically on positive-class (default) performance, which is the actually costly error to minimize.
+**Why SHAP pruning before Optuna tuning, and why conservative?** Pruning first reduces the search space fairly across all four candidate models. Conservative (exact-zero-importance only) pruning avoids overfitting the retained set to XGBoost's specific biases.
 
-### Why MLflow Registry over `joblib.dump()`?
-Loading by name + version decouples the serving API from the filesystem — promoting a new model version doesn't require any API code changes, just a registry update and restart. This is the production pattern; manual file paths don't scale past a single developer's laptop.
+**The train/serve consistency challenge.** The serving pipeline needed to exactly replicate two training-time steps that weren't part of the model's public schema: (1) parsing string-encoded numeric fields (`"36 months"` → `36.0`) before preprocessing, and (2) selecting down to the SHAP-pruned 116-feature set before inference. Both are solved by importing the exact functions/artifacts used at training time rather than reimplementing logic in the API — a single source of truth for each transformation stage.
 
-### Why SHAP pruning *before* Optuna tuning, and why conservative pruning?
-Pruning first reduces the tuning search space for all four candidate models fairly (same feature set), rather than tuning first and pruning only for the winner. Conservative (exact-zero-importance only) pruning avoids overfitting the retained feature set to XGBoost's specific biases, since the same pruned set would ideally serve any of the four models.
-
-### Why XGBoost-only for Optuna tuning?
-Deliberate resource allocation: XGBoost was the clear baseline leader, and MLP has a structural handicap (no native `class_weight` support) making it a poor tuning candidate. This is a documented tradeoff, not an oversight — LR/RF remain untuned baselines by choice.
-
-### The two real train/serve-skew bugs (strongest interview material in this project)
-1. **String-encoded numeric fields** (`term: "36 months"`, `emp_length: "10+ years"`) were parsed to floats *before* the `ColumnTransformer` was fit during training — but the API's inference path initially skipped this parsing step entirely, sending raw strings straight into a fitted `StandardScaler`, causing a hard crash (`could not convert string to float`). **Fix:** import and apply the exact same `apply_string_numeric_parsing` function used at training time, rather than reimplementing parsing logic in the API (single source of truth).
-2. **SHAP-pruned feature selection was silently missing from the inference path.** The registered model was trained on 116 SHAP-pruned features, but the API's `ColumnTransformer.transform()` output the full 131-feature set — causing an XGBoost `feature_names mismatch` error. **Fix:** load `pruned_feature_set.yaml` (the same artifact produced during training) and select down to exactly those columns before inference, rather than hardcoding a column list that could drift out of sync.
-
-**The underlying lesson (say this in an interview):** a multi-stage preprocessing pipeline (transform → prune) has multiple *sequential* contracts, not just one schema contract — replicating "the columns match" isn't sufficient if the *values* or the *column subset* were also implicitly transformed at a later training stage that the serving path forgot to mirror.
-
-### Why FastAPI over Flask?
-Pydantic validation at the request boundary catches type errors before they reach the model (wrong types at inference time otherwise produce silent garbage predictions, not errors). Auto-generated OpenAPI/Swagger docs. Async-native for future scalability.
-
-### Why application-level rate limiting (slowapi) over infrastructure-level (nginx)?
-More visible in the codebase itself (demonstrable engineering decision, not invisible infra config) and appropriate for this project's single-instance scale. **Known limitation, stated explicitly:** `slowapi`'s default in-memory storage is per-process — horizontal scaling across multiple replicas would require a shared backend (Redis) to enforce limits correctly, since each replica would otherwise track its own independent counter.
-
-### Why React over Streamlit for the frontend?
-Streamlit is a fast prototyping tool, not a production frontend pattern — using it would undersell the rest of this project's engineering rigor if an interviewer asks "walk me through your frontend architecture." React (even for a single form) is a stronger, more defensible skill investment, deliberately chosen knowing it costs more build time than the simplest possible option.
-
-### Why deploy frontend and backend separately (Vercel + Render), not combined?
-Matches actual production architecture: static assets belong on a CDN (fast, cached, free), the API needs a persistent process to hold the loaded model singleton in memory (loading from MLflow Registry takes real time — this must happen once at startup via FastAPI's `lifespan`, not per-request).
-
-### Why Docker for this deployment?
-Solves a concrete problem, not just a resume line: hosting platforms often have ephemeral filesystems, so model artifacts (`preprocessor.joblib`, `pruned_feature_set.yaml`) need to be baked into a reproducible image rather than relying on persistent disk or manual upload. Multi-stage build keeps the final runtime image free of build-only tooling.
+**MLflow registry portability.** The local file-based registry stores absolute filesystem paths at registration time, which breaks when a model registered on one machine is loaded inside a different environment (e.g., a Linux Docker container). Resolved by exporting the registered model to a self-contained, portable directory used specifically for serving.
 
 ---
 
 ## API Usage
 
+**Interactive docs:** [loan-risk-platform-lsks.onrender.com/docs](https://loan-risk-platform-lsks.onrender.com/docs)
+
 ### `POST /predict`
 
 ```bash
-curl -X POST https://<your-render-url>/predict \
+curl -X POST https://loan-risk-platform-lsks.onrender.com/predict \
   -H "Content-Type: application/json" \
   -d '{
     "loan_amnt": 15000.0,
@@ -252,9 +263,8 @@ curl -X POST https://<your-render-url>/predict \
 }
 ```
 
-### `GET /health` — liveness probe (unrated by rate limiting)
+### `GET /health` — liveness probe
 ### `GET /model-info` — currently loaded model metadata
-### `GET /docs` — full interactive OpenAPI documentation
 
 ---
 
@@ -273,23 +283,14 @@ npm install
 npm run dev
 ```
 
-**Full pipeline (from raw data):**
-```bash
-uv run python src/data_validation/validate.py
-uv run python src/feature_engineering/preprocess.py
-uv run python src/training/train.py
-uv run python src/explainability/prune_features.py
-uv run python src/tuning/optuna_xgboost.py
-```
-
-⚠️ **All commands must run from the project root** — MLflow's `sqlite:///mlflow.db` URI is resolved relative to the process's working directory; running from the wrong directory silently creates a stray, empty database rather than raising an error.
+⚠️ Run backend commands from the project root — relative paths in configuration are resolved against the working directory.
 
 ---
 
 ## Testing
 
 ```bash
-uv run python tests/test_api.py            # full suite
+uv run python tests/test_api.py                    # full suite
 uv run python tests/test_api.py --group predict     # targeted group
 ```
 
@@ -302,28 +303,7 @@ Groups: `health`, `predict`, `validation`, `edge`, `rate_limit`.
 **Backend (Render, Docker):**
 ```bash
 docker build -t loan-risk-api .
-docker run -p 8000:8000 loan-risk-api   # local verification before pushing
+docker run -p 8000:8000 loan-risk-api   # local verification before deploying
 ```
-Connect the repo on Render, select "Docker" as the environment — Render auto-detects the `Dockerfile`.
 
-**Frontend (Vercel):**
-Import `frontend/` as the project root, set `VITE_API_BASE_URL` to the live Render URL in Vercel's environment variables.
-
----
-
-## Known Limitations & Next Steps
-
-Documented explicitly, not hidden — being upfront about these is itself a signal of engineering maturity:
-
-- **Monitoring (Evidently AI) not yet implemented** — deliberately sequenced after deployment; requires a synthetic/production-like data stream to compare against the training-time reference distribution, design TBD.
-- **`slowapi` rate limiting is per-process** — would need a Redis-backed store for correct behavior under horizontal scaling.
-- **MLflow SQLite backend is baked into the Docker image at build time** — retraining/re-registering a model requires an image rebuild + redeploy; a real production setup would use a remote tracking server with a proper database backend (e.g., Postgres), not a frozen local SQLite file.
-- **Only XGBoost was hyperparameter-tuned** — LR/RF remain untuned baselines by deliberate resource-allocation choice.
-- **No authentication on the API** — rate limiting is IP-based, which is spoofable/shareable (NAT, corporate networks); a production system would add API keys or user-based limiting.
-- **Future considerations (design-only, not built):** feature store, CI/CD pipeline, Kubernetes orchestration, RBAC.
-
----
-
-## Author's Note
-
-This project was built to demonstrate the full ML engineering lifecycle — not just model training, but the "ops" half that's often missing from portfolio projects: experiment tracking, explainability-driven feature selection, train/serve consistency (and the real bugs that come with it), rate limiting, containerization, and independent multi-service deployment. Every decision above has a documented tradeoff discussion behind it.
+**Frontend (Vercel):** deployed from `frontend/` as the project root, with `VITE_API_BASE_URL` set to the live Render URL.
