@@ -123,6 +123,7 @@ flowchart TB
     end
 
     User((User)) -->|HTTPS| FE
+    User((User)) -->|HTTPS| FE
     FE -->|CORS-enabled HTTPS| API
 
     style Vercel fill:#F7F5F0,stroke:#2B3A55
