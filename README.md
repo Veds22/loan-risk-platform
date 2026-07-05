@@ -4,8 +4,8 @@ A production-style ML/MLOps system predicting loan default risk on Lending Club 
 
 This is a portfolio project designed to demonstrate **ML engineering depth**, not just modeling — every design decision below is one I can defend and extend in an interview.
 
-**Live demo:** `<add your Vercel URL here>`
-**API docs:** `<add your Render URL>/docs`
+**Live demo:** `https://loan-risk-platform-one.vercel.app/`
+**API docs:** `https://loan-risk-platform-lsks.onrender.com/docs`
 
 ---
 
@@ -293,19 +293,6 @@ uv run python tests/test_api.py --group predict     # targeted group
 
 Groups: `health`, `predict`, `validation`, `edge`, `rate_limit`.
 
----
-
-## Deployment
-
-**Backend (Render, Docker):**
-```bash
-docker build -t loan-risk-api .
-docker run -p 8000:8000 loan-risk-api   # local verification before pushing
-```
-Connect the repo on Render, select "Docker" as the environment — Render auto-detects the `Dockerfile`.
-
-**Frontend (Vercel):**
-Import `frontend/` as the project root, set `VITE_API_BASE_URL` to the live Render URL in Vercel's environment variables.
 
 ---
 
