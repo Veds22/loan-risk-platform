@@ -4,8 +4,8 @@ A production-style ML/MLOps system predicting loan default risk on Lending Club 
 
 This is a portfolio project designed to demonstrate **ML engineering depth**, not just modeling — every design decision below is one I can defend and extend in an interview.
 
-**Live demo:** `<add your Vercel URL here>`
-**API docs:** `<add your Render URL>/docs`
+**Live demo:** `https://loan-risk-platform-one.vercel.app`
+**API docs:** `https://loan-risk-platform-lsks.onrender.com/docs`
 
 ---
 
