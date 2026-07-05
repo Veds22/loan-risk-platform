@@ -33,7 +33,7 @@ api:
   title: "Loan Default Risk API"
   description: "Inference API for XGBoost credit default prediction model"
   version: "1.0.0"
-  allowed_origins: ["http://localhost:5173"] # Add your frontend URL here
+  allowed_origins: ["http://localhost:5173","https://loan-risk-platform-one.vercel.app", "https://vercel.com/veds22s-projects/loan-risk-platform/HzFYn9yDz6JZFhWhmpkURLPMYSJB"] # Add your frontend URL here
 rate_limit:
   predict: "10/minute"
   model_info: "30/minute"
