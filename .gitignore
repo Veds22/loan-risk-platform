@@ -31,3 +31,5 @@ _tmp_normalized_model.json
 
 # --- Frontend files ---
 frontend/public/
+frontend/node_modules/
+frontend/.env.local

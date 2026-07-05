@@ -1,0 +1,7 @@
+ingestion:
+  source_path: "data/external/accepted_2007_to_2018Q4.csv"  # wherever your downloaded Kaggle file actually lives
+  output_path: "data/raw/accepted_loans.csv"
+  expected_min_rows: 100000       # sanity check — catches a truncated/corrupt download early
+  required_columns:               # minimal integrity check, not the full manifest (that's validate.py's job)
+    - "id"
+    - "loan_status"
