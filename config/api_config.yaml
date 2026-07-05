@@ -13,6 +13,7 @@ model:
   preprocessor_path: "models/preprocessor.joblib"
   prediction_threshold: 0.5        # business decision, not a modeling decision
   pruned_features_path: "reports/shap/pruned_feature_set.yaml"
+  model_export_path: "models/registry_export/loan_default_xgboost_tuned"
 # Risk tier bucketing — maps raw probability to human-readable label.
 # Thresholds are business-configurable without touching model or code.
 risk_tiers:

@@ -1,0 +1,22 @@
+artifact_path: file:///C:/Vedant/Vedant/Codes/Projects/loan-risk-platform/mlruns/1/models/m-c70d7dd3f36f4af4a1241e034419b426/artifacts
+flavors:
+  python_function:
+    data: model.ubj
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.xgboost
+    python_version: 3.11.15
+  xgboost:
+    code: null
+    data: model.ubj
+    model_class: xgboost.core.Booster
+    model_format: ubj
+    xgb_version: 2.0.3
+mlflow_version: 3.14.0
+model_id: m-c70d7dd3f36f4af4a1241e034419b426
+model_size_bytes: 4576067
+model_uuid: m-c70d7dd3f36f4af4a1241e034419b426
+prompts: null
+run_id: f29feafce7f54ac5a73c19266718d391
+utc_time_created: '2026-07-01 09:02:38.866234'

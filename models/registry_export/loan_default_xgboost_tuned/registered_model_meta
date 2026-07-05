@@ -1,0 +1,2 @@
+model_name: loan_default_xgboost_tuned
+model_version: '1'

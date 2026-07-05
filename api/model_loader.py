@@ -74,19 +74,24 @@ class ModelStore:
  
     def _load_model(self) -> None:
         """Load XGBoost from MLflow Registry by name + version."""
-        mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-        self._model_uri = settings.get_model_uri()
-        logger.info("Loading model from MLflow Registry: %s", self._model_uri)
+        export_path = Path(settings.model_export_path)
+        if not export_path.exists():
+            raise RuntimeError(
+                f"Exported model not found at {export_path.resolve()}. "
+                "Run scripts/export_model_for_deployment.py after registering "
+                "a new model version."
+            )
+        self._model_uri = str(export_path)
+        logger.info("Loading model from exported local path: %s", export_path)
         try:
-            self._model = mlflow.pyfunc.load_model(self._model_uri)
+            self._model = mlflow.pyfunc.load_model(str(export_path))
             logger.info("Model loaded successfully.")
         except Exception as e:
             raise RuntimeError(
-                f"Failed to load model from MLflow Registry at '{self._model_uri}'. "
-                f"Ensure MLflow is running and the model is registered. "
+                f"Failed to load model from exported path '{export_path}'. "
                 f"Original error: {e}"
             ) from e
- 
+    
     def _load_preprocessor(self) -> None:
         """Load fitted ColumnTransformer from joblib artifact."""
         path = Path(settings.preprocessor_path)

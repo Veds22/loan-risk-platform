@@ -49,6 +49,7 @@ def _build_settings(cfg: dict[str, Any]) -> "Settings":
         preprocessor_path=cfg["model"]["preprocessor_path"],
         pruned_features_path=cfg["model"]["pruned_features_path"],
         prediction_threshold=cfg["model"]["prediction_threshold"],
+        model_export_path=cfg["model"]["model_export_path"], 
         risk_tiers=cfg["risk_tiers"],
         api_host=cfg["api"]["host"],
         api_port=cfg["api"]["port"],
@@ -77,6 +78,7 @@ class Settings:
         preprocessor_path: str,
         pruned_features_path: str,
         prediction_threshold: float,
+        model_export_path: str, 
         risk_tiers: dict[str, Any],
         api_host: str,
         api_port: int,
@@ -93,6 +95,7 @@ class Settings:
         self.preprocessor_path = preprocessor_path
         self.pruned_features_path = pruned_features_path
         self.prediction_threshold = prediction_threshold
+        self.model_export_path = model_export_path
         self.risk_tiers = risk_tiers
         self.api_host = api_host
         self.api_port = api_port
